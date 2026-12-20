@@ -1,9 +1,8 @@
-import 'dart:collection';
-
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
-import 'models/catalog_item.dart';
+import 'models/favourites_model.dart';
+import 'models/favourites_scope.dart';
 import 'screens/home_screen.dart';
 
 void main() {
@@ -18,14 +17,14 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  // start by following the phone setting
+  // start by following the phone setting.
+  // Theme mode is a UI value, so it stays here and NOT in the model.
   ThemeMode _themeMode = ThemeMode.system;
 
-  // VERSION 1 (lifted state):
-  // MyApp is the parent of every screen, so it owns the favourites list.
-  // The list goes DOWN to the screens and changes come back UP through
-  // the _toggleFavourite callback.
-  final List<CatalogItem> _favourites = [];
+  // VERSION 2: one shared model for the favourites.
+  // Screens get it from FavouritesScope, so MyApp does not pass the list
+  // or any callback down any more.
+  final FavouritesModel _favourites = FavouritesModel();
 
   void _toggleTheme(bool isDark) {
     setState(() {
@@ -33,29 +32,23 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  void _toggleFavourite(CatalogItem item) {
-    setState(() {
-      if (_favourites.contains(item)) {
-        _favourites.remove(item);
-      } else {
-        _favourites.add(item);
-      }
-    });
+  @override
+  void dispose() {
+    _favourites.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Assignment 3',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: _themeMode,
-      home: HomeScreen(
-        onThemeChanged: _toggleTheme,
-        // read-only view, so the screens cannot change the list by mistake
-        favourites: UnmodifiableListView(_favourites),
-        onToggleFavourite: _toggleFavourite,
+    return FavouritesScope(
+      model: _favourites,
+      child: MaterialApp(
+        title: 'Assignment 3',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: _themeMode,
+        home: HomeScreen(onThemeChanged: _toggleTheme),
       ),
     );
   }

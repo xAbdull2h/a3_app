@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
+import '../models/favourites_model.dart';
+import '../models/favourites_scope.dart';
 import '../navigation.dart';
 import '../theme_switch.dart';
 import '../widgets/app_drawer.dart';
@@ -14,17 +16,10 @@ class ShopScreen extends StatefulWidget {
   final int initialTab;
   final ValueChanged<bool> onThemeChanged;
 
-  // VERSION 1 (lifted state): data comes down from MyApp,
-  // changes go up with the callback.
-  final List<CatalogItem> favourites;
-  final ValueChanged<CatalogItem> onToggleFavourite;
-
   const ShopScreen({
     super.key,
     this.initialTab = 0,
     required this.onThemeChanged,
-    required this.favourites,
-    required this.onToggleFavourite,
   });
 
   @override
@@ -33,21 +28,18 @@ class ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<ShopScreen> {
   // The products shown on this screen. Only this screen uses this list,
-  // so it is normal local state (not shared).
+  // so it is normal local state (setState), not part of the shared model.
   final List<CatalogItem> _items = List.of(catalogItems);
+
+  // VERSION 2: the shared favourites model
+  FavouritesModel get _favourites => FavouritesScope.of(context);
 
   // Opens the detail screen and WAITS for its answer.
   // The selected item is passed forward through the constructor.
   Future<void> _openDetail(CatalogItem item) async {
     final bool? deleted = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => ProductDetailScreen(
-          item: item,
-          favourites: widget.favourites,
-          onToggleFavourite: widget.onToggleFavourite,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => ProductDetailScreen(item: item)),
     );
 
     // the screen can be closed while we were waiting
@@ -59,9 +51,7 @@ class _ShopScreenState extends State<ShopScreen> {
         _items.remove(item);
       });
       // a deleted product can not stay in the favourites
-      if (widget.favourites.contains(item)) {
-        widget.onToggleFavourite(item);
-      }
+      _favourites.remove(item);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${item.name} was deleted')),
       );
@@ -70,7 +60,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final count = widget.favourites.length;
+    final favourites = _favourites;
 
     return DefaultTabController(
       length: 3,
@@ -82,7 +72,6 @@ class _ShopScreenState extends State<ShopScreen> {
             // Builder gives a context that is under the DefaultTabController
             Builder(
               builder: (context) => FavouritesBadge(
-                count: count,
                 onPressed: () => DefaultTabController.of(context)
                     .animateTo(ShopScreen.favouritesTab),
               ),
@@ -94,10 +83,13 @@ class _ShopScreenState extends State<ShopScreen> {
               const Tab(icon: Icon(Icons.view_list), text: 'List'),
               const Tab(icon: Icon(Icons.grid_view), text: 'Grid'),
               Tab(
-                icon: Badge.count(
-                  count: count,
-                  isLabelVisible: count > 0,
-                  child: const Icon(Icons.favorite),
+                icon: ListenableBuilder(
+                  listenable: favourites,
+                  builder: (context, _) => Badge.count(
+                    count: favourites.count,
+                    isLabelVisible: favourites.count > 0,
+                    child: const Icon(Icons.favorite),
+                  ),
                 ),
                 text: 'Favourites',
               ),
@@ -107,15 +99,17 @@ class _ShopScreenState extends State<ShopScreen> {
         drawer: AppDrawer(
           current: AppPage.shop,
           onThemeChanged: widget.onThemeChanged,
-          favourites: widget.favourites,
-          onToggleFavourite: widget.onToggleFavourite,
         ),
-        body: TabBarView(
-          children: [
-            _buildList(),
-            _buildGrid(),
-            _buildFavourites(),
-          ],
+        // the tabs show hearts / the favourites list, so they listen too
+        body: ListenableBuilder(
+          listenable: favourites,
+          builder: (context, _) => TabBarView(
+            children: [
+              _buildList(),
+              _buildGrid(),
+              _buildFavourites(),
+            ],
+          ),
         ),
       ),
     );
@@ -187,26 +181,26 @@ class _ShopScreenState extends State<ShopScreen> {
     );
   }
 
-  // ---- Tab 3: Favourites (shows the shared favourites list) ----
+  // ---- Tab 3: Favourites (shows the shared favourites model) ----
   Widget _buildFavourites() {
-    final favourites = widget.favourites;
-    if (favourites.isEmpty) {
+    final favourites = _favourites;
+    if (favourites.count == 0) {
       return _emptyMessage(Icons.favorite_border, 'No favourites yet',
           'Tap the heart on a product to save it here.');
     }
 
-    final total = favourites.fold<double>(0, (sum, item) => sum + item.price);
     return ListView(
       padding: const EdgeInsets.all(8),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
           child: Text(
-            '${favourites.length} saved, total ${total.toStringAsFixed(0)} SAR',
+            '${favourites.count} saved, '
+            'total ${favourites.totalPrice.toStringAsFixed(0)} SAR',
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
-        ...favourites.map(_productTile),
+        ...favourites.items.map(_productTile),
       ],
     );
   }
@@ -230,14 +224,14 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Widget _heartButton(CatalogItem item) {
-    final isFavourite = widget.favourites.contains(item);
+    final isFavourite = _favourites.contains(item);
     return IconButton(
       tooltip: isFavourite ? 'Remove from favourites' : 'Add to favourites',
       icon: Icon(
         isFavourite ? Icons.favorite : Icons.favorite_border,
         color: isFavourite ? Theme.of(context).colorScheme.error : null,
       ),
-      onPressed: () => widget.onToggleFavourite(item),
+      onPressed: () => _favourites.toggle(item),
     );
   }
 

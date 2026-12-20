@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
+import '../models/favourites_scope.dart';
 import '../widgets/favourites_badge.dart';
 
 // Detail screen. The selected item comes in through the constructor.
@@ -10,16 +11,9 @@ import '../widgets/favourites_badge.dart';
 class ProductDetailScreen extends StatelessWidget {
   final CatalogItem item;
 
-  // VERSION 1 (lifted state): favourites + callback from the parent
-  final List<CatalogItem> favourites;
-  final ValueChanged<CatalogItem> onToggleFavourite;
-
-  const ProductDetailScreen({
-    super.key,
-    required this.item,
-    required this.favourites,
-    required this.onToggleFavourite,
-  });
+  // VERSION 2: only the item is passed. The favourites come from the
+  // shared model (FavouritesScope), not from the parent.
+  const ProductDetailScreen({super.key, required this.item});
 
   Future<void> _confirmDelete(BuildContext context) async {
     // showDialog also returns a value: what we pass to Navigator.pop
@@ -53,14 +47,14 @@ class ProductDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final isFavourite = favourites.contains(item);
+    final favourites = FavouritesScope.of(context);
 
     return Scaffold(
       appBar: AppBar(
         // going back without deleting gives "false" to the list
         leading: BackButton(onPressed: () => Navigator.pop(context, false)),
         title: Text(item.name),
-        actions: [FavouritesBadge(count: favourites.length)],
+        actions: const [FavouritesBadge()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(24),
@@ -100,11 +94,20 @@ class ProductDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => onToggleFavourite(item),
-            icon: Icon(isFavourite ? Icons.favorite : Icons.favorite_border),
-            label: Text(
-                isFavourite ? 'Remove from favourites' : 'Add to favourites'),
+          // only this button rebuilds when the favourites change
+          ListenableBuilder(
+            listenable: favourites,
+            builder: (context, _) {
+              final isFavourite = favourites.contains(item);
+              return FilledButton.icon(
+                onPressed: () => favourites.toggle(item),
+                icon: Icon(
+                    isFavourite ? Icons.favorite : Icons.favorite_border),
+                label: Text(isFavourite
+                    ? 'Remove from favourites'
+                    : 'Add to favourites'),
+              );
+            },
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../models/catalog_item.dart';
 import '../navigation.dart';
 import '../theme_switch.dart';
 import '../widgets/app_drawer.dart';
@@ -20,17 +19,7 @@ class Registration {
 
 class RegistrationScreen extends StatefulWidget {
   final ValueChanged<bool> onThemeChanged;
-
-  // VERSION 1 (lifted state): only needed for the drawer and the badge
-  final List<CatalogItem> favourites;
-  final ValueChanged<CatalogItem> onToggleFavourite;
-
-  const RegistrationScreen({
-    super.key,
-    required this.onThemeChanged,
-    required this.favourites,
-    required this.onToggleFavourite,
-  });
+  const RegistrationScreen({super.key, required this.onThemeChanged});
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -142,14 +131,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         title: const Text('Registration'),
         actions: [
           FavouritesBadge(
-            count: widget.favourites.length,
-            onPressed: () => openPage(
-              context,
-              AppPage.favourites,
-              onThemeChanged: widget.onThemeChanged,
-              favourites: widget.favourites,
-              onToggleFavourite: widget.onToggleFavourite,
-            ),
+            onPressed: () => openPage(context, AppPage.favourites,
+                onThemeChanged: widget.onThemeChanged),
           ),
           ThemeSwitch(onChanged: widget.onThemeChanged),
         ],
@@ -157,8 +140,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       drawer: AppDrawer(
         current: AppPage.registration,
         onThemeChanged: widget.onThemeChanged,
-        favourites: widget.favourites,
-        onToggleFavourite: widget.onToggleFavourite,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

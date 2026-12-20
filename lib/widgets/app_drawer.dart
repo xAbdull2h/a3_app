@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../models/catalog_item.dart';
+import '../models/favourites_scope.dart';
 import '../navigation.dart';
 import '../screens/shop_screen.dart';
 
 // The drawer of the app. It is its own widget so every top-level screen
 // can use the same one: drawer: AppDrawer(current: AppPage.xxx, ...)
 //
-// VERSION 1: the drawer needs the favourites list (for the counter) and
-// the callback (to pass it on to the next screen).
+// VERSION 2: the favourites counter comes from the shared model,
+// so the drawer does not need the list or a callback any more.
 class AppDrawer extends StatelessWidget {
   final AppPage current;
   final ValueChanged<bool> onThemeChanged;
-  final List<CatalogItem> favourites;
-  final ValueChanged<CatalogItem> onToggleFavourite;
 
   const AppDrawer({
     super.key,
     required this.current,
     required this.onThemeChanged,
-    required this.favourites,
-    required this.onToggleFavourite,
   });
 
   void _go(BuildContext context, AppPage page) {
@@ -39,20 +35,14 @@ class AppDrawer extends StatelessWidget {
     }
     if (page == current) return;
 
-    openPage(
-      context,
-      page,
-      onThemeChanged: onThemeChanged,
-      favourites: favourites,
-      onToggleFavourite: onToggleFavourite,
-    );
+    openPage(context, page, onThemeChanged: onThemeChanged);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final count = favourites.length;
+    final favourites = FavouritesScope.of(context);
 
     return Drawer(
       child: ListView(
@@ -91,7 +81,13 @@ class AppDrawer extends StatelessWidget {
             AppPage.favourites,
             Icons.favorite_border,
             'Favourites',
-            trailing: Badge.count(count: count, isLabelVisible: count > 0),
+            trailing: ListenableBuilder(
+              listenable: favourites,
+              builder: (context, _) => Badge.count(
+                count: favourites.count,
+                isLabelVisible: favourites.count > 0,
+              ),
+            ),
           ),
           _item(context, AppPage.profile, Icons.person_outline, 'My Profile'),
           _item(context, AppPage.registration, Icons.app_registration,

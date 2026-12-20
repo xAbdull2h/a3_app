@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
+import '../models/favourites_scope.dart';
 import '../navigation.dart';
 import '../theme_switch.dart';
 import '../widgets/app_drawer.dart';
@@ -13,18 +14,7 @@ import 'shop_screen.dart';
 // links to all the other screens.
 class HomeScreen extends StatelessWidget {
   final ValueChanged<bool> onThemeChanged;
-
-  // VERSION 1 (lifted state): Home does not use the callback itself,
-  // it only passes it on to the next screens.
-  final List<CatalogItem> favourites;
-  final ValueChanged<CatalogItem> onToggleFavourite;
-
-  const HomeScreen({
-    super.key,
-    required this.onThemeChanged,
-    required this.favourites,
-    required this.onToggleFavourite,
-  });
+  const HomeScreen({super.key, required this.onThemeChanged});
 
   // stack navigation: push a new page on top of Home (Back pops it)
   void _open(BuildContext context, WidgetBuilder builder) {
@@ -35,31 +25,20 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final count = favourites.length;
+    final favourites = FavouritesScope.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
         actions: [
           FavouritesBadge(
-            count: count,
-            onPressed: () => openPage(
-              context,
-              AppPage.favourites,
-              onThemeChanged: onThemeChanged,
-              favourites: favourites,
-              onToggleFavourite: onToggleFavourite,
-            ),
+            onPressed: () => openPage(context, AppPage.favourites,
+                onThemeChanged: onThemeChanged),
           ),
           ThemeSwitch(onChanged: onThemeChanged),
         ],
       ),
-      drawer: AppDrawer(
-        current: AppPage.home,
-        onThemeChanged: onThemeChanged,
-        favourites: favourites,
-        onToggleFavourite: onToggleFavourite,
-      ),
+      drawer: AppDrawer(current: AppPage.home, onThemeChanged: onThemeChanged),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -74,30 +53,29 @@ class HomeScreen extends StatelessWidget {
             context,
             icon: Icons.storefront,
             title: 'Shop',
-            subtitle: 'Browse the ${catalogItems.length} products',
+            subtitle: Text('Browse the ${catalogItems.length} products'),
             onTap: () => _open(
-              context,
-              (_) => ShopScreen(
-                onThemeChanged: onThemeChanged,
-                favourites: favourites,
-                onToggleFavourite: onToggleFavourite,
-              ),
-            ),
+                context, (_) => ShopScreen(onThemeChanged: onThemeChanged)),
           ),
           _menuCard(
             context,
             icon: Icons.favorite,
             title: 'Favourites',
-            subtitle: count == 0
-                ? 'Nothing saved yet'
-                : '$count saved ${count == 1 ? 'item' : 'items'}',
+            // only this text listens to the model
+            subtitle: ListenableBuilder(
+              listenable: favourites,
+              builder: (context, _) {
+                final count = favourites.count;
+                return Text(count == 0
+                    ? 'Nothing saved yet'
+                    : '$count saved ${count == 1 ? 'item' : 'items'}');
+              },
+            ),
             onTap: () => _open(
               context,
               (_) => ShopScreen(
                 initialTab: ShopScreen.favouritesTab,
                 onThemeChanged: onThemeChanged,
-                favourites: favourites,
-                onToggleFavourite: onToggleFavourite,
               ),
             ),
           ),
@@ -105,40 +83,22 @@ class HomeScreen extends StatelessWidget {
             context,
             icon: Icons.person,
             title: 'My Profile',
-            subtitle: 'See your information',
+            subtitle: const Text('See your information'),
             onTap: () => _open(
-              context,
-              (_) => ProfileScreen(
-                onThemeChanged: onThemeChanged,
-                favourites: favourites,
-                onToggleFavourite: onToggleFavourite,
-              ),
-            ),
+                context, (_) => ProfileScreen(onThemeChanged: onThemeChanged)),
           ),
           _menuCard(
             context,
             icon: Icons.app_registration,
             title: 'Registration',
-            subtitle: 'Fill the registration form',
-            onTap: () => _open(
-              context,
-              (_) => RegistrationScreen(
-                onThemeChanged: onThemeChanged,
-                favourites: favourites,
-                onToggleFavourite: onToggleFavourite,
-              ),
-            ),
+            subtitle: const Text('Fill the registration form'),
+            onTap: () => _open(context,
+                (_) => RegistrationScreen(onThemeChanged: onThemeChanged)),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: () => _open(
-              context,
-              (_) => ShopScreen(
-                onThemeChanged: onThemeChanged,
-                favourites: favourites,
-                onToggleFavourite: onToggleFavourite,
-              ),
-            ),
+                context, (_) => ShopScreen(onThemeChanged: onThemeChanged)),
             icon: const Icon(Icons.shopping_bag_outlined),
             label: const Text('Start shopping'),
           ),
@@ -151,7 +111,7 @@ class HomeScreen extends StatelessWidget {
     BuildContext context, {
     required IconData icon,
     required String title,
-    required String subtitle,
+    required Widget subtitle,
     required VoidCallback onTap,
   }) {
     final colors = Theme.of(context).colorScheme;
@@ -163,7 +123,7 @@ class HomeScreen extends StatelessWidget {
           child: Icon(icon),
         ),
         title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        subtitle: Text(subtitle),
+        subtitle: subtitle,
         trailing: Icon(Icons.chevron_right, color: colors.primary),
         onTap: onTap,
       ),
