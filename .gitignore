@@ -6,3 +6,5 @@ build/
 .idea/
 *.iml
 .vscode/
+# made again by "flutter pub get" for the Flutter version on each computer
+pubspec.lock

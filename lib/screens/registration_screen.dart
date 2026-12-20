@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../models/catalog_item.dart';
+import '../navigation.dart';
 import '../theme_switch.dart';
+import '../widgets/app_drawer.dart';
+import '../widgets/favourites_badge.dart';
 
 // simple class to keep one registration
 class Registration {
@@ -15,7 +20,17 @@ class Registration {
 
 class RegistrationScreen extends StatefulWidget {
   final ValueChanged<bool> onThemeChanged;
-  const RegistrationScreen({super.key, required this.onThemeChanged});
+
+  // VERSION 1 (lifted state): only needed for the drawer and the badge
+  final List<CatalogItem> favourites;
+  final ValueChanged<CatalogItem> onToggleFavourite;
+
+  const RegistrationScreen({
+    super.key,
+    required this.onThemeChanged,
+    required this.favourites,
+    required this.onToggleFavourite,
+  });
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -125,7 +140,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Registration'),
-        actions: [ThemeSwitch(onChanged: widget.onThemeChanged)],
+        actions: [
+          FavouritesBadge(
+            count: widget.favourites.length,
+            onPressed: () => openPage(
+              context,
+              AppPage.favourites,
+              onThemeChanged: widget.onThemeChanged,
+              favourites: widget.favourites,
+              onToggleFavourite: widget.onToggleFavourite,
+            ),
+          ),
+          ThemeSwitch(onChanged: widget.onThemeChanged),
+        ],
+      ),
+      drawer: AppDrawer(
+        current: AppPage.registration,
+        onThemeChanged: widget.onThemeChanged,
+        favourites: widget.favourites,
+        onToggleFavourite: widget.onToggleFavourite,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -236,6 +269,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
               // ---- Major (dropdown) ----
               DropdownButtonFormField<String>(
+                // long names (Software Engineering) get "..." on small
+                // phones instead of an overflow
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Major',
                   prefixIcon: Icon(Icons.school),

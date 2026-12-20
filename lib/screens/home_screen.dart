@@ -1,22 +1,64 @@
 import 'package:flutter/material.dart';
+
+import '../models/catalog_item.dart';
+import '../navigation.dart';
 import '../theme_switch.dart';
+import '../widgets/app_drawer.dart';
+import '../widgets/favourites_badge.dart';
 import 'profile_screen.dart';
 import 'registration_screen.dart';
+import 'shop_screen.dart';
 
-// Home screen from A1, now restyled with theme values only
+// Home screen from A1/A2. In A3 it is the first page of the app and it
+// links to all the other screens.
 class HomeScreen extends StatelessWidget {
   final ValueChanged<bool> onThemeChanged;
-  const HomeScreen({super.key, required this.onThemeChanged});
+
+  // VERSION 1 (lifted state): Home does not use the callback itself,
+  // it only passes it on to the next screens.
+  final List<CatalogItem> favourites;
+  final ValueChanged<CatalogItem> onToggleFavourite;
+
+  const HomeScreen({
+    super.key,
+    required this.onThemeChanged,
+    required this.favourites,
+    required this.onToggleFavourite,
+  });
+
+  // stack navigation: push a new page on top of Home (Back pops it)
+  void _open(BuildContext context, WidgetBuilder builder) {
+    Navigator.push(context, MaterialPageRoute(builder: builder));
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final count = favourites.length;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home'),
-        actions: [ThemeSwitch(onChanged: onThemeChanged)],
+        actions: [
+          FavouritesBadge(
+            count: count,
+            onPressed: () => openPage(
+              context,
+              AppPage.favourites,
+              onThemeChanged: onThemeChanged,
+              favourites: favourites,
+              onToggleFavourite: onToggleFavourite,
+            ),
+          ),
+          ThemeSwitch(onChanged: onThemeChanged),
+        ],
+      ),
+      drawer: AppDrawer(
+        current: AppPage.home,
+        onThemeChanged: onThemeChanged,
+        favourites: favourites,
+        onToggleFavourite: onToggleFavourite,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -30,13 +72,46 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 20),
           _menuCard(
             context,
+            icon: Icons.storefront,
+            title: 'Shop',
+            subtitle: 'Browse the ${catalogItems.length} products',
+            onTap: () => _open(
+              context,
+              (_) => ShopScreen(
+                onThemeChanged: onThemeChanged,
+                favourites: favourites,
+                onToggleFavourite: onToggleFavourite,
+              ),
+            ),
+          ),
+          _menuCard(
+            context,
+            icon: Icons.favorite,
+            title: 'Favourites',
+            subtitle: count == 0
+                ? 'Nothing saved yet'
+                : '$count saved ${count == 1 ? 'item' : 'items'}',
+            onTap: () => _open(
+              context,
+              (_) => ShopScreen(
+                initialTab: ShopScreen.favouritesTab,
+                onThemeChanged: onThemeChanged,
+                favourites: favourites,
+                onToggleFavourite: onToggleFavourite,
+              ),
+            ),
+          ),
+          _menuCard(
+            context,
             icon: Icons.person,
             title: 'My Profile',
             subtitle: 'See your information',
-            onTap: () => Navigator.push(
+            onTap: () => _open(
               context,
-              MaterialPageRoute(
-                builder: (_) => ProfileScreen(onThemeChanged: onThemeChanged),
+              (_) => ProfileScreen(
+                onThemeChanged: onThemeChanged,
+                favourites: favourites,
+                onToggleFavourite: onToggleFavourite,
               ),
             ),
           ),
@@ -45,25 +120,27 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.app_registration,
             title: 'Registration',
             subtitle: 'Fill the registration form',
-            onTap: () => Navigator.push(
+            onTap: () => _open(
               context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    RegistrationScreen(onThemeChanged: onThemeChanged),
+              (_) => RegistrationScreen(
+                onThemeChanged: onThemeChanged,
+                favourites: favourites,
+                onToggleFavourite: onToggleFavourite,
               ),
             ),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: () => Navigator.push(
+            onPressed: () => _open(
               context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    RegistrationScreen(onThemeChanged: onThemeChanged),
+              (_) => ShopScreen(
+                onThemeChanged: onThemeChanged,
+                favourites: favourites,
+                onToggleFavourite: onToggleFavourite,
               ),
             ),
-            icon: const Icon(Icons.arrow_forward),
-            label: const Text('Register now'),
+            icon: const Icon(Icons.shopping_bag_outlined),
+            label: const Text('Start shopping'),
           ),
         ],
       ),
